@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import Link from 'next/link';
 import { RegionSummary, CorruptionCase } from '../types';
+import { getProvinceSlug, THIRTY_EIGHT_PROVINCES } from '@/lib/provinces';
 import { formatRupiah } from '../utils/formatters';
 import { sound } from '../utils/audio';
 import { getOfficialPhoto, handleImageError } from '../utils/photo';
@@ -910,6 +912,30 @@ export const IndonesiaMap: React.FC<IndonesiaMapProps> = ({
 
         </div>
       )}
+
+      {/* Direktori Arsip 38 Provinsi (Internal Links & Navigasi Cepat Wilayah) */}
+      <section className="relative bg-[#FFFDF8] border-2 border-[#E7DECB] rounded-3xl p-5 sm:p-6 shadow-2xs space-y-4">
+        <div className="space-y-1">
+          <h2 className="font-marker text-xl sm:text-2xl text-[#1E293B]">
+            Direktori Kasus Korupsi 38 Provinsi Indonesia
+          </h2>
+          <p className="text-xs sm:text-sm text-[#64748B]">
+            Buka halaman arsip lengkap daftar kasus korupsi dan akumulasi kerugian negara per provinsi.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {THIRTY_EIGHT_PROVINCES.map((prov) => (
+            <Link
+              key={prov.id}
+              href={`/provinsi/${getProvinceSlug(prov)}`}
+              onClick={() => sound.playPop()}
+              className="px-3 py-1.5 rounded-xl bg-[#FAF7EE] border border-[#E7DECB] text-xs font-bold text-[#1E293B] hover:border-[#DC2626] hover:text-[#DC2626] transition-colors"
+            >
+              {prov.name}
+            </Link>
+          ))}
+        </div>
+      </section>
 
     </div>
   );

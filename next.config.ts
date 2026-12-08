@@ -31,6 +31,7 @@ const nextConfig: NextConfig = {
     '/open-data': ['./data/normalized/**/*'],
     '/kasus/**': ['./data/normalized/**/*'],
     '/tokoh/**': ['./data/normalized/**/*'],
+    '/provinsi/**': ['./data/normalized/**/*'],
     '/sitemap.xml': ['./data/normalized/**/*'],
   },
   images: {

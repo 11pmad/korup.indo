@@ -3,6 +3,7 @@ import { isDatabaseConfigured } from '@/env';
 import { db, schema } from '@/server/db';
 import { getStaticDataset } from '@/server/static-dataset';
 import { SITE_URL } from '@/lib/seo';
+import { getProvinceSlug, THIRTY_EIGHT_PROVINCES } from '@/lib/provinces';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,10 +24,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority,
   }));
 
+  const provinceRoutes = THIRTY_EIGHT_PROVINCES.map((prov) => ({
+    url: `${baseUrl}/provinsi/${getProvinceSlug(prov)}`,
+    lastModified: new Date(),
+    changeFrequency: 'weekly' as const,
+    priority: 0.85,
+  }));
+
   const fallbackSitemap = () => {
     const ds = getStaticDataset();
     return [
       ...staticRoutes,
+      ...provinceRoutes,
       ...ds.cases.map((c) => ({
         url: `${baseUrl}/kasus/${c.slug}`,
         lastModified: c.updated_at,
@@ -56,6 +65,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     return [
       ...staticRoutes,
+      ...provinceRoutes,
       ...caseRows.map((c) => ({
         url: `${baseUrl}/kasus/${c.slug}`,
         lastModified: c.updated_at ?? new Date(),

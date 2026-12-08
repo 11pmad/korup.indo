@@ -146,7 +146,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const currentTab: 'beranda' | 'peta' | 'klasemen' | 'statistik' | 'cari' | 'admin' =
     pathname === '/klasemen' || pathname?.startsWith('/tokoh')
       ? 'klasemen'
-      : pathname === '/peta'
+      : pathname === '/peta' || pathname?.startsWith('/provinsi')
         ? 'peta'
         : pathname === '/statistik'
           ? 'statistik'

@@ -67,3 +67,23 @@ export function getProvinceById(id: string | null | undefined): CanonicalProvinc
   if (!id) return undefined;
   return CANONICAL_PROVINCES.find((p) => p.id === id);
 }
+
+export function getProvinceSlug(prov: CanonicalProvince): string {
+  if (prov.id === 'nasional') return 'nasional';
+  return prov.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function getProvinceBySlug(slug: string | null | undefined): CanonicalProvince | undefined {
+  if (!slug) return undefined;
+  const cleaned = slug.trim().toLowerCase();
+  return CANONICAL_PROVINCES.find(
+    (p) => getProvinceSlug(p) === cleaned || p.id.toLowerCase() === cleaned
+  );
+}
+
+export const THIRTY_EIGHT_PROVINCES: CanonicalProvince[] = CANONICAL_PROVINCES.filter(
+  (p) => p.id !== 'nasional'
+);
