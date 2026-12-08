@@ -379,9 +379,9 @@ export const StatsDashboard: React.FC<StatsProps> = ({ stats, cases = [], onSele
               <TrendingUp className="w-5 h-5" />
             </span>
             <div>
-              <h3 className="font-marker text-2xl text-[#1E293B]">
+              <h1 className="font-marker text-2xl text-[#1E293B]">
                 Tren Kerugian Negara &amp; Volume Perkara per Tahun
-              </h3>
+              </h1>
               <p className="text-xs text-[#64748B]">
                 Grafik garis kronologis pergerakan perkara tipikor. Klik titik tahun pada grafik untuk melihat daftar perkaranya.
               </p>

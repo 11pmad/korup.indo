@@ -22,6 +22,13 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname),
   outputFileTracingIncludes: {
     '/api/**': ['./data/normalized/**/*', './data/quality/**/*', './drizzle/**/*'],
+    '/': ['./data/normalized/**/*'],
+    '/klasemen': ['./data/normalized/**/*'],
+    '/peta': ['./data/normalized/**/*'],
+    '/statistik': ['./data/normalized/**/*'],
+    '/cari': ['./data/normalized/**/*'],
+    '/lapor': ['./data/normalized/**/*'],
+    '/open-data': ['./data/normalized/**/*'],
     '/kasus/**': ['./data/normalized/**/*'],
     '/tokoh/**': ['./data/normalized/**/*'],
     '/sitemap.xml': ['./data/normalized/**/*'],

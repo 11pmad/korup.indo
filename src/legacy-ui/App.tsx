@@ -27,7 +27,7 @@ const ReportModal = lazy(() => import('./components/ReportModal').then(m => ({ d
 
 export type PortalTab = 'beranda' | 'peta' | 'klasemen' | 'statistik' | 'cari' | 'admin';
 
-interface PortalDataSnapshot {
+export interface PortalDataSnapshot {
   cases: CorruptionCase[];
   regions: RegionSummary[];
   leaderboard: LeaderboardItem[];
@@ -82,6 +82,7 @@ export interface AppProps {
   initialCaseId?: string | null;
   initialOpenReport?: boolean;
   initialOpenData?: boolean;
+  initialData?: PortalDataSnapshot | null;
 }
 
 export default function App({
@@ -89,6 +90,7 @@ export default function App({
   initialCaseId = null,
   initialOpenReport = false,
   initialOpenData = false,
+  initialData = null,
 }: AppProps = {}) {
   const pathname = usePathname();
   const router = useRouter();
@@ -99,13 +101,15 @@ export default function App({
     getRouteEnterClass(lastRenderedPortalTab, pathnameToTab(pathname, initialTab || 'beranda'))
   );
   const prevTabRef = useRef<PortalTab>(pathnameToTab(pathname, initialTab || 'beranda'));
-  
-  // Data states (hydrated immediately from module cache across route changes)
-  const [cases, setCases] = useState<CorruptionCase[]>(() => portalDataCache?.cases ?? []);
-  const [regions, setRegions] = useState<RegionSummary[]>(() => portalDataCache?.regions ?? []);
-  const [leaderboard, setLeaderboard] = useState<LeaderboardItem[]>(() => portalDataCache?.leaderboard ?? []);
-  const [stats, setStats] = useState<StatsOverview | null>(() => portalDataCache?.stats ?? null);
-  const [isLoading, setIsLoading] = useState<boolean>(() => !portalDataCache);
+
+  const hydratedSnapshot = initialData ?? portalDataCache;
+
+  // Data states (hydrated immediately from SSR initialData or module cache across route changes)
+  const [cases, setCases] = useState<CorruptionCase[]>(() => hydratedSnapshot?.cases ?? []);
+  const [regions, setRegions] = useState<RegionSummary[]>(() => hydratedSnapshot?.regions ?? []);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardItem[]>(() => hydratedSnapshot?.leaderboard ?? []);
+  const [stats, setStats] = useState<StatsOverview | null>(() => hydratedSnapshot?.stats ?? null);
+  const [isLoading, setIsLoading] = useState<boolean>(() => !hydratedSnapshot);
 
   // Selected item states
   const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
@@ -229,8 +233,13 @@ export default function App({
   };
 
   useEffect(() => {
-    loadAllData();
-  }, []);
+    if (initialData && !portalDataCache) {
+      portalDataCache = initialData;
+    }
+    if (!initialData) {
+      loadAllData();
+    }
+  }, [initialData]);
 
   const activeCaseDetail = selectedCaseId
     ? cases.find(c => c.id === selectedCaseId) || null
@@ -238,24 +247,12 @@ export default function App({
 
   const provincesList = Array.from(new Set(regions.map(r => r.provinsi))).sort();
 
-  // Dynamic SEO Page Title update
+  // Dynamic SEO Page Title update when opening a case modal on a list page
   useEffect(() => {
     if (activeCaseDetail) {
-      document.title = `Berkas: ${activeCaseDetail.official?.nama || 'Perkara'} (${activeCaseDetail.status_hukum}) — Liga Korupsi Indonesia`;
-      return;
+      document.title = `Kasus Korupsi ${activeCaseDetail.official?.nama || 'Perkara'} (${activeCaseDetail.status_hukum}) — Liga Korupsi Indonesia`;
     }
-
-    const titles: Record<string, string> = {
-      beranda: 'Liga Korupsi Indonesia (LKI) — Portal Transparansi Perkara & Putusan Hukum',
-      klasemen: 'Klasemen Liga Korupsi Indonesia — Peringkat Pejabat & Partai | LKI',
-      peta: 'Peta Spasial Korupsi 38 Provinsi Indonesia | LKI',
-      statistik: 'Statistik & Analisis Tren Perkara Korupsi Nasional | LKI',
-      cari: 'Eksplorasi & Cari Berkas Kasus Korupsi | LKI',
-      admin: 'Panel Kurasi & Moderasi Verifikator | LKI'
-    };
-
-    document.title = titles[activeTab] || 'Liga Korupsi Indonesia (LKI)';
-  }, [activeTab, activeCaseDetail]);
+  }, [activeCaseDetail]);
 
   const handleOpenReport = (caseId?: string, mode?: 'new_case' | 'correction' | 'track') => {
     setReportTargetCaseId(caseId || null);

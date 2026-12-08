@@ -2158,3 +2158,162 @@ export async function handleLegacyApi(req: NextRequest, segments: string[]): Pro
     return NextResponse.json({ error: 'Terjadi kesalahan pada server.' }, { status: 500 });
   }
 }
+
+export async function loadInitialPortalSnapshot() {
+  const [{ items, allItems }, provs] = await Promise.all([
+    loadLegacyCases({ limit: 100 }),
+    getProvincesFallback(),
+  ]);
+
+  const regAgg = new Map<string, { count: number; loss: number }>();
+  const byOfficial = new Map<
+    string,
+    {
+      official_id: string;
+      nama: string;
+      jabatan: string;
+      partai: string;
+      provinsi: string;
+      total_kasus: number;
+      total_kerugian_negara: number;
+      status_hukum_terkini: 'Divonis Inkrah' | 'Terdakwa' | 'Tersangka' | 'Bebas/Praperadilan';
+      tahun_terkini: number;
+      case_ids: string[];
+    }
+  >();
+  const provAgg = new Map<string, { provinsi: string; total_kasus: number; total_kerugian: number }>();
+  const partyAgg = new Map<string, { partai: string; total_kasus: number; total_kerugian: number }>();
+
+  let totalLoss = 0;
+
+  for (const c of allItems) {
+    totalLoss += c.loss_amount;
+
+    const rCur = regAgg.get(c.province_id) ?? { count: 0, loss: 0 };
+    rCur.count += 1;
+    rCur.loss += c.loss_amount;
+    regAgg.set(c.province_id, rCur);
+
+    const key = c.official_id || c.id;
+    const oCur = byOfficial.get(key);
+    if (!oCur) {
+      byOfficial.set(key, {
+        official_id: key,
+        nama: c.official.nama,
+        jabatan: c.official.jabatan,
+        partai: c.official.partai,
+        provinsi: c.province_name,
+        total_kasus: 1,
+        total_kerugian_negara: c.loss_amount,
+        status_hukum_terkini: c.status_hukum,
+        tahun_terkini: c.tahun_kejadian,
+        case_ids: [c.id],
+      });
+    } else {
+      oCur.total_kasus += 1;
+      oCur.total_kerugian_negara += c.loss_amount;
+      if (c.tahun_kejadian > oCur.tahun_terkini) oCur.tahun_terkini = c.tahun_kejadian;
+      oCur.case_ids.push(c.id);
+    }
+
+    const pCur = provAgg.get(c.province_name) ?? {
+      provinsi: c.province_name,
+      total_kasus: 0,
+      total_kerugian: 0,
+    };
+    pCur.total_kasus += 1;
+    pCur.total_kerugian += c.loss_amount;
+    provAgg.set(c.province_name, pCur);
+
+    const ptCur = partyAgg.get(c.official.partai) ?? {
+      partai: c.official.partai,
+      total_kasus: 0,
+      total_kerugian: 0,
+    };
+    ptCur.total_kasus += 1;
+    ptCur.total_kerugian += c.loss_amount;
+    partyAgg.set(c.official.partai, ptCur);
+  }
+
+  const regions = provs.map((p) => ({
+    provinsi: p.name,
+    island_group: p.island_cluster,
+    total_kasus: regAgg.get(p.id)?.count ?? 0,
+    total_kerugian: regAgg.get(p.id)?.loss ?? 0,
+  }));
+
+  const leaderboard = Array.from(byOfficial.values())
+    .sort((a, b) => b.total_kerugian_negara - a.total_kerugian_negara)
+    .map((item, idx) => ({ rank: idx + 1, ...item }));
+
+  const topProv = Array.from(provAgg.values()).sort(
+    (a, b) => b.total_kerugian - a.total_kerugian
+  )[0] ?? {
+    provinsi: '-',
+    total_kasus: 0,
+    total_kerugian: 0,
+  };
+
+  const partyColors: Record<string, string> = {
+    'PDI Perjuangan': '#DC2626',
+    'Partai Golkar': '#EAB308',
+    'Partai Gerindra': '#EA580C',
+    'Partai NasDem': '#1E3A8A',
+    'Partai Demokrat': '#2563EB',
+    'Partai Keadilan Sejahtera (PKS)': '#D97706',
+    'Non-Partai': '#78716C',
+  };
+
+  let companiesRows: Array<{ name: string; business_sector: string | null }> = [];
+  if (isDatabaseConfigured) {
+    try {
+      companiesRows = await db
+        .select({ name: schema.companies.name, business_sector: schema.companies.business_sector })
+        .from(schema.companies)
+        .limit(5);
+    } catch {
+      companiesRows = getStaticDataset().companies.slice(0, 5);
+    }
+  } else {
+    companiesRows = getStaticDataset().companies.slice(0, 5);
+  }
+
+  const cases = items.map((c) => ({
+    ...c,
+    created_at:
+      (c.created_at as unknown) instanceof Date
+        ? (c.created_at as unknown as Date).toISOString()
+        : String(c.created_at ?? ''),
+  }));
+
+  return {
+    cases,
+    regions,
+    leaderboard,
+    stats: {
+      total_kasus_nasional: allItems.length,
+      total_kerugian_akumulasi: totalLoss,
+      provinsi_terbanyak: topProv,
+      top_kerugian: allItems
+        .slice()
+        .sort((a, b) => b.loss_amount - a.loss_amount)
+        .slice(0, 5)
+        .map((c) => ({
+          case_id: c.id,
+          nama: c.official.nama,
+          jabatan: c.official.jabatan,
+          nilai_kerugian_negara: c.loss_amount,
+          status_hukum: c.status_hukum,
+          tahun: c.tahun_kejadian,
+        })),
+      distribusi_partai: Array.from(partyAgg.values())
+        .sort((a, b) => b.total_kerugian - a.total_kerugian)
+        .map((p) => ({ ...p, color: partyColors[p.partai] || '#64748B' })),
+      top_perusahaan: companiesRows.map((c) => ({
+        nama_perusahaan: c.name,
+        sektor: c.business_sector || 'Korporasi',
+        total_kasus: 1,
+      })),
+    },
+  };
+}

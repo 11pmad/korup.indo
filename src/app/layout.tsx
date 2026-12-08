@@ -1,28 +1,85 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { ClientProviders } from '@/components/ClientProviders';
+import {
+  CORE_SEO_KEYWORDS,
+  DEFAULT_OG_IMAGE,
+  SITE_NAME,
+  SITE_SHORT_NAME,
+  SITE_URL,
+} from '@/lib/seo';
 
-const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://korup-indo.vercel.app';
+const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim();
 
 export const metadata: Metadata = {
-  metadataBase: new URL(baseUrl),
+  metadataBase: new URL(SITE_URL),
+  applicationName: SITE_NAME,
   title: {
-    default: 'Liga Korupsi Indonesia (LKI) — Portal Transparansi Perkara & Putusan Hukum',
-    template: '%s — Liga Korupsi Indonesia (LKI)',
+    default: 'Korupsi Indonesia & Daftar Kasus Korupsi Terbesar — Liga Korupsi Indonesia (LKI)',
+    template: `%s — ${SITE_NAME}`,
   },
   description:
-    'Portal transparansi & edukasi data perkara korupsi Indonesia berbasis putusan pengadilan inkrah, klasemen liga interaktif, peta spasial 38 provinsi, analitik korporasi rekanan, dan asas praduga tak bersalah.',
+    'Portal transparansi & database kasus korupsi Indonesia berbasis putusan pengadilan inkrah, klasemen korupsi terbesar, peta sebaran 38 provinsi, statistik kerugian negara, dan asas praduga tak bersalah.',
+  keywords: CORE_SEO_KEYWORDS,
+  authors: [{ name: SITE_NAME, url: SITE_URL }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  category: 'transparansi hukum & data publik',
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+      'max-video-preview': -1,
+    },
+  },
+  alternates: {
+    canonical: SITE_URL,
+    languages: {
+      'id-ID': SITE_URL,
+      'x-default': SITE_URL,
+    },
+  },
   openGraph: {
     type: 'website',
     locale: 'id_ID',
-    siteName: 'Liga Korupsi Indonesia (LKI)',
-    images: [{ url: '/og-image.png', width: 1200, height: 630 }],
+    url: SITE_URL,
+    siteName: SITE_NAME,
+    title: 'Korupsi Indonesia & Daftar Kasus Korupsi Terbesar — Liga Korupsi Indonesia (LKI)',
+    description:
+      'Database terbuka kasus korupsi Indonesia, klasemen kerugian negara, peta spasial 38 provinsi, dan arsip putusan pengadilan berkekuatan hukum tetap (inkrah).',
+    images: [
+      {
+        url: DEFAULT_OG_IMAGE,
+        width: 1200,
+        height: 630,
+        alt: 'Liga Korupsi Indonesia — Portal Data & Daftar Kasus Korupsi Indonesia',
+      },
+    ],
   },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Korupsi Indonesia & Daftar Kasus Korupsi Terbesar — LKI',
+    description:
+      'Pantau daftar kasus korupsi Indonesia, total kerugian negara, peta 38 provinsi, dan putusan pengadilan inkrah secara terbuka.',
+    images: [DEFAULT_OG_IMAGE],
+  },
+  ...(googleVerification
+    ? {
+        verification: {
+          google: googleVerification,
+        },
+      }
+    : {}),
   icons: {
     icon: [
       { url: '/favicon.svg', type: 'image/svg+xml' },
       { url: '/favicon.png', type: 'image/png', sizes: '32x32' },
     ],
+    apple: [{ url: '/favicon.png', sizes: '180x180' }],
   },
 };
 
@@ -31,24 +88,45 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     '@context': 'https://schema.org',
     '@graph': [
       {
+        '@type': 'Organization',
+        '@id': `${SITE_URL}/#organization`,
+        name: SITE_NAME,
+        alternateName: [SITE_SHORT_NAME, 'Liga Korupsi Indonesia', 'Korup Indo', 'Portal Korupsi Indonesia'],
+        url: SITE_URL,
+        logo: {
+          '@type': 'ImageObject',
+          url: `${SITE_URL}/favicon.png`,
+        },
+        description:
+          'Portal transparansi dan edukasi publik untuk basis data perkara korupsi Indonesia berbasis putusan pengadilan resmi.',
+      },
+      {
         '@type': 'WebSite',
-        '@id': `${baseUrl}/#website`,
-        url: baseUrl,
-        name: 'Liga Korupsi Indonesia (LKI)',
+        '@id': `${SITE_URL}/#website`,
+        url: SITE_URL,
+        name: SITE_NAME,
+        alternateName: ['Korupsi Indonesia', 'Kasus Korupsi Indonesia', 'Liga Korupsi Indonesia'],
+        publisher: { '@id': `${SITE_URL}/#organization` },
         inLanguage: 'id-ID',
         potentialAction: {
           '@type': 'SearchAction',
-          target: `${baseUrl}/cari?q={search_term_string}`,
+          target: `${SITE_URL}/cari?q={search_term_string}`,
           'query-input': 'required name=search_term_string',
         },
       },
       {
         '@type': 'Dataset',
-        '@id': `${baseUrl}/#dataset`,
-        name: 'Basis Data Perkara Korupsi Indonesia Terverifikasi',
+        '@id': `${SITE_URL}/#dataset`,
+        name: 'Basis Data Kasus Korupsi Indonesia Terverifikasi',
+        alternateName: 'Dataset Perkara Korupsi Indonesia — Liga Korupsi Indonesia (LKI)',
         description:
-          'Agregasi data kerugian keuangan negara, profil pejabat terpidana/terdakwa, amar putusan berkekuatan hukum tetap (inkrah), dan pemetaan 38 provinsi.',
+          'Agregasi data kasus korupsi Indonesia, nilai kerugian keuangan negara, profil pejabat terpidana/terdakwa, amar putusan berkekuatan hukum tetap (inkrah), dan pemetaan 38 provinsi.',
+        url: `${SITE_URL}/open-data`,
+        creator: { '@id': `${SITE_URL}/#organization` },
+        inLanguage: 'id-ID',
+        keywords: CORE_SEO_KEYWORDS,
         license: 'https://creativecommons.org/licenses/by/4.0/',
+        isAccessibleForFree: true,
         spatialCoverage: { '@type': 'Place', name: 'Indonesia' },
       },
     ],

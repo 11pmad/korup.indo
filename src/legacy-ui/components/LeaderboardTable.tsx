@@ -668,9 +668,9 @@ export const LeaderboardTable: React.FC<LeaderboardProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="font-marker text-2xl sm:text-3xl text-[#1E293B]">
+                <h1 className="font-marker text-2xl sm:text-3xl text-[#1E293B]">
                   Klasemen Liga Korupsi Indonesia
-                </h2>
+                </h1>
                 <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold bg-[#FEE2E2] text-[#991B1B] px-2.5 py-0.5 rounded-full border border-[#FECACA]">
                   <Flame className="w-3 h-3 text-[#DC2626]" /> Data Terverifikasi
                 </span>

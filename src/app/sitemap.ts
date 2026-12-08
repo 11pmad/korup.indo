@@ -2,19 +2,26 @@ import type { MetadataRoute } from 'next';
 import { isDatabaseConfigured } from '@/env';
 import { db, schema } from '@/server/db';
 import { getStaticDataset } from '@/server/static-dataset';
+import { SITE_URL } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://korup-indo.vercel.app';
-  const staticRoutes = ['', '/peta', '/klasemen', '/statistik', '/cari', '/lapor', '/open-data'].map(
-    (route) => ({
-      url: `${baseUrl}${route}`,
-      lastModified: new Date(),
-      changeFrequency: 'daily' as const,
-      priority: route === '' ? 1 : 0.85,
-    })
-  );
+  const baseUrl = SITE_URL;
+  const staticRoutes = [
+    { route: '', priority: 1, changeFrequency: 'daily' as const },
+    { route: '/klasemen', priority: 0.95, changeFrequency: 'daily' as const },
+    { route: '/peta', priority: 0.9, changeFrequency: 'daily' as const },
+    { route: '/statistik', priority: 0.9, changeFrequency: 'daily' as const },
+    { route: '/cari', priority: 0.9, changeFrequency: 'daily' as const },
+    { route: '/open-data', priority: 0.8, changeFrequency: 'weekly' as const },
+    { route: '/lapor', priority: 0.75, changeFrequency: 'monthly' as const },
+  ].map(({ route, priority, changeFrequency }) => ({
+    url: `${baseUrl}${route}`,
+    lastModified: new Date(),
+    changeFrequency,
+    priority,
+  }));
 
   const fallbackSitemap = () => {
     const ds = getStaticDataset();

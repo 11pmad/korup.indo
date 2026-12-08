@@ -28,6 +28,8 @@ export interface Company {
 
 export interface CorruptionCase {
   id: string;
+  slug?: string;
+  title?: string;
   official_id: string;
   official?: Official;
   ringkasan_kasus: string;

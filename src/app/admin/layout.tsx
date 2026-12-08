@@ -7,6 +7,10 @@ export const metadata: Metadata = {
     default: 'Panel Kurasi & Moderasi Verifikator',
     template: '%s — Panel Admin LKI',
   },
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
