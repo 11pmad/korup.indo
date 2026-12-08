@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { 
@@ -36,6 +36,105 @@ interface NavbarProps {
   initialOpenData?: boolean;
 }
 
+type DesktopNavTabId = 'beranda' | 'klasemen' | 'peta' | 'statistik' | 'cari';
+
+interface NavPillSnapshot {
+  tab: DesktopNavTabId;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  activeBg: string;
+  activeBorder: string;
+  tiltDeg: number;
+  visible: boolean;
+}
+
+interface NavPillState extends NavPillSnapshot {
+  animate: boolean;
+}
+
+// Preserves the last active navbar pill geometry across Next.js App Router page mounts
+// so the highlight glides smoothly between routes instead of hard-cutting.
+let lastNavPillSnapshot: NavPillSnapshot | null = null;
+
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+const NAV_ITEMS: Array<{
+  id: DesktopNavTabId;
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  activeBg: string;
+  activeText: string;
+  activeBorder: string;
+  hoverTilt: string;
+  activeTilt: string;
+  tiltDeg: number;
+}> = [
+  {
+    id: 'beranda',
+    href: '/',
+    label: 'Beranda',
+    icon: Home,
+    activeBg: 'bg-[#FDE047]',
+    activeText: 'text-[#854D0E]',
+    activeBorder: 'border-[#EAB308]',
+    hoverTilt: 'hover:-rotate-1',
+    activeTilt: '-rotate-1',
+    tiltDeg: -1,
+  },
+  {
+    id: 'klasemen',
+    href: '/klasemen',
+    label: 'Klasemen Liga',
+    icon: Trophy,
+    activeBg: 'bg-[#FB923C]',
+    activeText: 'text-white',
+    activeBorder: 'border-[#EA580C]',
+    hoverTilt: 'hover:rotate-1',
+    activeTilt: 'rotate-1',
+    tiltDeg: 1,
+  },
+  {
+    id: 'peta',
+    href: '/peta',
+    label: 'Peta Wilayah',
+    icon: MapPin,
+    activeBg: 'bg-[#38BDF8]',
+    activeText: 'text-white',
+    activeBorder: 'border-[#0284C7]',
+    hoverTilt: 'hover:-rotate-1',
+    activeTilt: '-rotate-1',
+    tiltDeg: -1,
+  },
+  {
+    id: 'statistik',
+    href: '/statistik',
+    label: 'Statistik',
+    icon: BarChart3,
+    activeBg: 'bg-[#4ADE80]',
+    activeText: 'text-[#064E3B]',
+    activeBorder: 'border-[#16A34A]',
+    hoverTilt: 'hover:rotate-1',
+    activeTilt: 'rotate-1',
+    tiltDeg: 1,
+  },
+  {
+    id: 'cari',
+    href: '/cari',
+    label: 'Cari Kasus',
+    icon: Search,
+    activeBg: 'bg-[#C084FC]',
+    activeText: 'text-white',
+    activeBorder: 'border-[#9333EA]',
+    hoverTilt: 'hover:-rotate-1',
+    activeTilt: '-rotate-1',
+    tiltDeg: -1,
+  },
+];
+
 export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
   initialOpenData = false,
@@ -66,6 +165,146 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [citizenProfileModalOpen, setCitizenProfileModalOpen] = useState(false);
   const [citizenDropdownOpen, setCitizenDropdownOpen] = useState(false);
   const [openDataModalOpen, setOpenDataModalOpen] = useState(Boolean(initialOpenData || isOpenDataRoute));
+  const navTrackRef = useRef<HTMLDivElement | null>(null);
+  const navItemRefs = useRef<Partial<Record<DesktopNavTabId, HTMLAnchorElement | null>>>({});
+  const mountFromSnapshotRef = useRef<NavPillSnapshot | null>(lastNavPillSnapshot);
+  const hasSyncedCurrentMountRef = useRef(false);
+  const [pill, setPill] = useState<NavPillState | null>(null);
+
+  const activeNavId: DesktopNavTabId | null =
+    !isLaporRoute && !isOpenDataRoute && currentTab !== 'admin'
+      ? currentTab
+      : null;
+
+  useIsomorphicLayoutEffect(() => {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const activeNavItem = activeNavId
+      ? NAV_ITEMS.find(item => item.id === activeNavId) ?? null
+      : null;
+
+    let frame1: number | null = null;
+    let frame2: number | null = null;
+
+    const fromSnapshot = hasSyncedCurrentMountRef.current
+      ? lastNavPillSnapshot
+      : mountFromSnapshotRef.current;
+
+    if (!activeNavItem) {
+      if (fromSnapshot && fromSnapshot.visible && !prefersReducedMotion) {
+        setPill({ ...fromSnapshot, animate: false });
+        frame1 = window.requestAnimationFrame(() => {
+          frame2 = window.requestAnimationFrame(() => {
+            setPill({ ...fromSnapshot, visible: false, animate: true });
+            lastNavPillSnapshot = { ...fromSnapshot, visible: false };
+            hasSyncedCurrentMountRef.current = true;
+          });
+        });
+      } else {
+        setPill(null);
+        lastNavPillSnapshot = null;
+        hasSyncedCurrentMountRef.current = true;
+      }
+      return () => {
+        if (frame1 !== null) window.cancelAnimationFrame(frame1);
+        if (frame2 !== null) window.cancelAnimationFrame(frame2);
+      };
+    }
+
+    const activeEl = navItemRefs.current[activeNavItem.id];
+    if (!activeEl || activeEl.offsetWidth === 0 || activeEl.offsetHeight === 0) {
+      return;
+    }
+
+    const target: NavPillSnapshot = {
+      tab: activeNavItem.id,
+      left: activeEl.offsetLeft,
+      top: activeEl.offsetTop,
+      width: activeEl.offsetWidth,
+      height: activeEl.offsetHeight,
+      activeBg: activeNavItem.activeBg,
+      activeBorder: activeNavItem.activeBorder,
+      tiltDeg: activeNavItem.tiltDeg,
+      visible: true,
+    };
+
+    const shouldSlide =
+      !prefersReducedMotion &&
+      fromSnapshot !== null &&
+      fromSnapshot.visible &&
+      fromSnapshot.tab !== target.tab;
+
+    const shouldFadeIn =
+      !prefersReducedMotion &&
+      fromSnapshot !== null &&
+      !fromSnapshot.visible;
+
+    if (shouldSlide && fromSnapshot) {
+      setPill({ ...fromSnapshot, animate: false });
+      frame1 = window.requestAnimationFrame(() => {
+        frame2 = window.requestAnimationFrame(() => {
+          setPill({ ...target, animate: true });
+          lastNavPillSnapshot = target;
+          hasSyncedCurrentMountRef.current = true;
+        });
+      });
+    } else if (shouldFadeIn) {
+      setPill({ ...target, visible: false, animate: false });
+      frame1 = window.requestAnimationFrame(() => {
+        frame2 = window.requestAnimationFrame(() => {
+          setPill({ ...target, visible: true, animate: true });
+          lastNavPillSnapshot = target;
+          hasSyncedCurrentMountRef.current = true;
+        });
+      });
+    } else {
+      setPill({ ...target, animate: false });
+      lastNavPillSnapshot = target;
+      hasSyncedCurrentMountRef.current = true;
+    }
+
+    return () => {
+      if (frame1 !== null) window.cancelAnimationFrame(frame1);
+      if (frame2 !== null) window.cancelAnimationFrame(frame2);
+    };
+  }, [activeNavId]);
+
+  useEffect(() => {
+    const track = navTrackRef.current;
+    if (!track || typeof ResizeObserver === 'undefined') return;
+
+    let isFirstObserve = true;
+    const observer = new ResizeObserver(() => {
+      if (isFirstObserve) {
+        isFirstObserve = false;
+        return;
+      }
+      if (!hasSyncedCurrentMountRef.current || !activeNavId) return;
+      const activeNavItem = NAV_ITEMS.find(item => item.id === activeNavId);
+      const activeEl = navItemRefs.current[activeNavId];
+      if (!activeNavItem || !activeEl || activeEl.offsetWidth === 0 || activeEl.offsetHeight === 0) {
+        return;
+      }
+      const next: NavPillSnapshot = {
+        tab: activeNavItem.id,
+        left: activeEl.offsetLeft,
+        top: activeEl.offsetTop,
+        width: activeEl.offsetWidth,
+        height: activeEl.offsetHeight,
+        activeBg: activeNavItem.activeBg,
+        activeBorder: activeNavItem.activeBorder,
+        tiltDeg: activeNavItem.tiltDeg,
+        visible: true,
+      };
+      setPill({ ...next, animate: false });
+      lastNavPillSnapshot = next;
+    });
+
+    observer.observe(track);
+    return () => observer.disconnect();
+  }, [activeNavId]);
 
   useEffect(() => {
     setOpenDataModalOpen(Boolean(initialOpenData || pathname === '/open-data'));
@@ -119,74 +358,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     setMobileMenuOpen(false);
   };
 
-  const navItems: Array<{
-    id: 'beranda' | 'klasemen' | 'peta' | 'statistik' | 'cari';
-    href: string;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-    activeBg: string;
-    activeText: string;
-    activeBorder: string;
-    hoverTilt: string;
-    activeTilt: string;
-  }> = [
-    {
-      id: 'beranda',
-      href: '/',
-      label: 'Beranda',
-      icon: Home,
-      activeBg: 'bg-[#FDE047]',
-      activeText: 'text-[#854D0E]',
-      activeBorder: 'border-[#EAB308]',
-      hoverTilt: 'hover:-rotate-1',
-      activeTilt: '-rotate-1'
-    },
-    {
-      id: 'klasemen',
-      href: '/klasemen',
-      label: 'Klasemen Liga',
-      icon: Trophy,
-      activeBg: 'bg-[#FB923C]',
-      activeText: 'text-white',
-      activeBorder: 'border-[#EA580C]',
-      hoverTilt: 'hover:rotate-1',
-      activeTilt: 'rotate-1'
-    },
-    {
-      id: 'peta',
-      href: '/peta',
-      label: 'Peta Wilayah',
-      icon: MapPin,
-      activeBg: 'bg-[#38BDF8]',
-      activeText: 'text-white',
-      activeBorder: 'border-[#0284C7]',
-      hoverTilt: 'hover:-rotate-1',
-      activeTilt: '-rotate-1'
-    },
-    {
-      id: 'statistik',
-      href: '/statistik',
-      label: 'Statistik',
-      icon: BarChart3,
-      activeBg: 'bg-[#4ADE80]',
-      activeText: 'text-[#064E3B]',
-      activeBorder: 'border-[#16A34A]',
-      hoverTilt: 'hover:rotate-1',
-      activeTilt: 'rotate-1'
-    },
-    {
-      id: 'cari',
-      href: '/cari',
-      label: 'Cari Kasus',
-      icon: Search,
-      activeBg: 'bg-[#C084FC]',
-      activeText: 'text-white',
-      activeBorder: 'border-[#9333EA]',
-      hoverTilt: 'hover:-rotate-1',
-      activeTilt: '-rotate-1'
-    }
-  ];
-
   return (
     <header className="sticky top-0 z-40 bg-[#FFFDF8]/95 backdrop-blur-md border-b-2 border-[#E7DFCC] shadow-sm">
       <div className="max-w-[1400px] mx-auto px-3 sm:px-5 lg:px-6">
@@ -225,28 +396,49 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Kolom 2: Navigasi Menu Utama (Tengah - Responsif tanpa min-width kaku) */}
           <nav className="hidden lg:flex items-center bg-[#F5EEDC]/90 border border-[#E2D6BD] p-1 2xl:p-1.5 rounded-2xl shadow-2xs shrink-0">
-            <div className="flex items-center gap-1 2xl:gap-1.5">
-              {navItems.map(item => {
+            <div ref={navTrackRef} className="relative flex items-center gap-1 2xl:gap-1.5">
+              {pill && (
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute top-0 left-0 z-0 rounded-xl border shadow-sm ${pill.activeBg} ${pill.activeBorder}`}
+                  style={{
+                    transform: `translate3d(${pill.left}px, ${pill.top}px, 0) rotate(${pill.tiltDeg}deg) scale(${pill.visible ? 1.02 : 0.94})`,
+                    width: `${pill.width}px`,
+                    height: `${pill.height}px`,
+                    opacity: pill.visible ? 1 : 0,
+                    transition: pill.animate
+                      ? 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1), width 240ms cubic-bezier(0.22, 1, 0.36, 1), height 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease, border-color 200ms ease, opacity 180ms ease'
+                      : 'none',
+                  }}
+                />
+              )}
+              {NAV_ITEMS.map(item => {
                 const Icon = item.icon;
-                const isActive = !isLaporRoute && !isOpenDataRoute && currentTab === item.id;
+                const isActive = activeNavId === item.id;
+                const isVisuallyActive = pill ? pill.visible && pill.tab === item.id : isActive;
+                const showStaticActivePill = isActive && !pill;
                 return (
                   <Link
                     key={item.id}
+                    ref={el => {
+                      navItemRefs.current[item.id] = el;
+                    }}
                     id={`nav-${item.id}-btn`}
                     href={item.href}
                     onClick={handleMenuLinkClick}
                     aria-current={isActive ? 'page' : undefined}
                     className={`
-                      px-2.5 2xl:px-3.5 py-1.5 2xl:py-2 rounded-xl text-xs 2xl:text-sm font-bold flex items-center justify-center gap-1.5 
-                      transition-all duration-150 cursor-pointer whitespace-nowrap transform select-none
-                      ${item.hoverTilt} hover:-translate-y-0.5 hover:shadow-xs
+                      group relative z-10 px-2.5 2xl:px-3.5 py-1.5 2xl:py-2 rounded-xl border text-xs 2xl:text-sm font-bold flex items-center justify-center gap-1.5
+                      transition-[color,background-color,transform] duration-200 cursor-pointer whitespace-nowrap select-none
                       active:scale-95 active:translate-y-0 active:rotate-0
-                      ${isActive
-                        ? `${item.activeBg} ${item.activeText} ${item.activeTilt} shadow-sm border ${item.activeBorder} scale-[1.02]`
-                        : 'text-[#475569] hover:bg-[#EBE2CC] hover:text-[#0F172A]'}
+                      ${showStaticActivePill
+                        ? `${item.activeBg} ${item.activeText} ${item.activeTilt} shadow-sm ${item.activeBorder} scale-[1.02]`
+                        : isVisuallyActive
+                          ? `bg-transparent border-transparent ${item.activeText} ${item.activeTilt}`
+                          : `border-transparent text-[#475569] hover:bg-[#EBE2CC]/80 hover:text-[#0F172A] ${item.hoverTilt} hover:-translate-y-0.5`}
                     `}
                   >
-                    <Icon className="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
+                    <Icon className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:scale-110" />
                     <span>{item.label}</span>
                   </Link>
                 );
@@ -406,7 +598,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Mobile Menu Dropdown */}
       {mobileMenuOpen && (
-        <div className="lg:hidden px-4 pt-2 pb-4 space-y-2 bg-[#FFFDF8] border-b border-[#E7DFCC]">
+        <div className="lg:hidden px-4 pt-2 pb-4 space-y-2 bg-[#FFFDF8] border-b border-[#E7DFCC] lki-mobile-menu-in">
           <Link
             href="/"
             onClick={handleMenuLinkClick}

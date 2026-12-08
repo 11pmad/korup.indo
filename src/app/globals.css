@@ -129,3 +129,66 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #B8A678;
 }
+
+/* Route & Navbar Transition Animations */
+@keyframes lki-route-enter-right {
+  from {
+    opacity: 0;
+    transform: translate3d(14px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes lki-route-enter-left {
+  from {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes lki-route-enter-fade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes lki-mobile-menu-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lki-route-enter-right {
+    animation: lki-route-enter-right 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .lki-route-enter-left {
+    animation: lki-route-enter-left 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .lki-route-enter-fade {
+    animation: lki-route-enter-fade 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .lki-mobile-menu-in {
+    animation: lki-mobile-menu-in 160ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+}

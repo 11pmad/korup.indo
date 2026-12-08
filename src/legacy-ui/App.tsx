@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Navbar } from './components/Navbar';
 import { DisclaimerBanner } from './components/DisclaimerBanner';
@@ -36,6 +36,26 @@ interface PortalDataSnapshot {
 
 let portalDataCache: PortalDataSnapshot | null = null;
 let portalDataPromise: Promise<PortalDataSnapshot> | null = null;
+let lastRenderedPortalTab: PortalTab | null = null;
+
+const NAV_TAB_ORDER: Record<PortalTab, number> = {
+  beranda: 0,
+  klasemen: 1,
+  peta: 2,
+  statistik: 3,
+  cari: 4,
+  admin: 5,
+};
+
+function getRouteEnterClass(fromTab: PortalTab | null, toTab: PortalTab): string {
+  if (!fromTab || fromTab === toTab) return '';
+  const fromIdx = NAV_TAB_ORDER[fromTab];
+  const toIdx = NAV_TAB_ORDER[toTab];
+  if (typeof fromIdx === 'number' && typeof toIdx === 'number') {
+    return toIdx > fromIdx ? 'lki-route-enter-right' : 'lki-route-enter-left';
+  }
+  return 'lki-route-enter-fade';
+}
 
 export function invalidatePortalDataCache() {
   portalDataCache = null;
@@ -75,6 +95,10 @@ export default function App({
   const [activeTab, setActiveTab] = useState<PortalTab>(() =>
     pathnameToTab(pathname, initialTab || 'beranda')
   );
+  const [routeEnterClass, setRouteEnterClass] = useState<string>(() =>
+    getRouteEnterClass(lastRenderedPortalTab, pathnameToTab(pathname, initialTab || 'beranda'))
+  );
+  const prevTabRef = useRef<PortalTab>(pathnameToTab(pathname, initialTab || 'beranda'));
   
   // Data states (hydrated immediately from module cache across route changes)
   const [cases, setCases] = useState<CorruptionCase[]>(() => portalDataCache?.cases ?? []);
@@ -94,8 +118,17 @@ export default function App({
 
   // Sync route pathname changes with UI state
   useEffect(() => {
-    setActiveTab(pathnameToTab(pathname, initialTab || 'beranda'));
+    const nextTab = pathnameToTab(pathname, initialTab || 'beranda');
+    if (prevTabRef.current !== nextTab) {
+      setRouteEnterClass(getRouteEnterClass(prevTabRef.current, nextTab));
+      prevTabRef.current = nextTab;
+    }
+    setActiveTab(nextTab);
   }, [pathname, initialTab]);
+
+  useEffect(() => {
+    lastRenderedPortalTab = activeTab;
+  }, [activeTab]);
 
   useEffect(() => {
     if (pathname === '/lapor') {
@@ -284,57 +317,59 @@ export default function App({
               </p>
             </div>
           }>
-            {/* TAB: BERANDA / LANDING PAGE */}
-            {activeTab === 'beranda' && (
-              <LandingPage
-                stats={stats}
-                cases={cases}
-                onNavigate={navigateToTab}
-                onSelectCase={(id) => setSelectedCaseId(id)}
-                onOpenReport={() => router.push('/lapor')}
-              />
-            )}
+            <div key={activeTab} className={routeEnterClass}>
+              {/* TAB: BERANDA / LANDING PAGE */}
+              {activeTab === 'beranda' && (
+                <LandingPage
+                  stats={stats}
+                  cases={cases}
+                  onNavigate={navigateToTab}
+                  onSelectCase={(id) => setSelectedCaseId(id)}
+                  onOpenReport={() => router.push('/lapor')}
+                />
+              )}
 
-            {/* TAB: PETA INTERAKTIF */}
-            {activeTab === 'peta' && (
-              <IndonesiaMap
-                regions={regions}
-                cases={cases}
-                selectedProvince={selectedProvince}
-                onSelectProvince={setSelectedProvince}
-                onSelectCase={(id) => setSelectedCaseId(id)}
-                onOpenReport={() => router.push('/lapor')}
-              />
-            )}
+              {/* TAB: PETA INTERAKTIF */}
+              {activeTab === 'peta' && (
+                <IndonesiaMap
+                  regions={regions}
+                  cases={cases}
+                  selectedProvince={selectedProvince}
+                  onSelectProvince={setSelectedProvince}
+                  onSelectCase={(id) => setSelectedCaseId(id)}
+                  onOpenReport={() => router.push('/lapor')}
+                />
+              )}
 
-            {/* TAB: KLASEMEN LIGA */}
-            {activeTab === 'klasemen' && (
-              <LeaderboardTable
-                items={leaderboard}
-                cases={cases}
-                onSelectCase={(id) => setSelectedCaseId(id)}
-                provinces={provincesList}
-              />
-            )}
+              {/* TAB: KLASEMEN LIGA */}
+              {activeTab === 'klasemen' && (
+                <LeaderboardTable
+                  items={leaderboard}
+                  cases={cases}
+                  onSelectCase={(id) => setSelectedCaseId(id)}
+                  provinces={provincesList}
+                />
+              )}
 
-            {/* TAB: STATISTIK & FAKTA */}
-            {activeTab === 'statistik' && stats && (
-              <StatsDashboard
-                stats={stats}
-                cases={cases}
-                onSelectCase={(id) => setSelectedCaseId(id)}
-              />
-            )}
+              {/* TAB: STATISTIK & FAKTA */}
+              {activeTab === 'statistik' && stats && (
+                <StatsDashboard
+                  stats={stats}
+                  cases={cases}
+                  onSelectCase={(id) => setSelectedCaseId(id)}
+                />
+              )}
 
-            {/* TAB: CARI KASUS */}
-            {activeTab === 'cari' && (
-              <SearchCasesView
-                cases={cases}
-                provinces={provincesList}
-                onSelectCase={(id) => setSelectedCaseId(id)}
-                onOpenReport={(cId, mode) => handleOpenReport(cId, mode)}
-              />
-            )}
+              {/* TAB: CARI KASUS */}
+              {activeTab === 'cari' && (
+                <SearchCasesView
+                  cases={cases}
+                  provinces={provincesList}
+                  onSelectCase={(id) => setSelectedCaseId(id)}
+                  onOpenReport={(cId, mode) => handleOpenReport(cId, mode)}
+                />
+              )}
+            </div>
           </Suspense>
         )}
 
